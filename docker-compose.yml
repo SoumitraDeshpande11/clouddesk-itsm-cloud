@@ -1,0 +1,44 @@
+services:
+  clouddesk:
+    build: .
+    container_name: clouddesk-itsm
+    ports:
+      - "8080:8080"
+    environment:
+      CLOUDDESK_HOST: "0.0.0.0"
+      CLOUDDESK_PORT: "8080"
+      CLOUDDESK_DB_ENGINE: "mysql"
+      CLOUDDESK_MYSQL_HOST: "mariadb"
+      CLOUDDESK_MYSQL_PORT: "3306"
+      CLOUDDESK_MYSQL_DATABASE: "${CLOUDDESK_MYSQL_DATABASE:-clouddesk_itsm}"
+      CLOUDDESK_MYSQL_USER: "${CLOUDDESK_MYSQL_USER:-clouddesk_app}"
+      CLOUDDESK_MYSQL_PASSWORD: "${CLOUDDESK_MYSQL_PASSWORD:-change-this-demo-password}"
+      CLOUDDESK_DEMO_PASSWORD: "${CLOUDDESK_DEMO_PASSWORD:-CloudDesk@123}"
+    volumes:
+      - clouddesk-data:/opt/clouddesk/data
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    restart: unless-stopped
+
+  mariadb:
+    image: mariadb:11
+    container_name: clouddesk-mariadb
+    environment:
+      MARIADB_ROOT_PASSWORD: "${CLOUDDESK_MYSQL_ROOT_PASSWORD:-change-this-root-password}"
+      MARIADB_DATABASE: "${CLOUDDESK_MYSQL_DATABASE:-clouddesk_itsm}"
+      MARIADB_USER: "${CLOUDDESK_MYSQL_USER:-clouddesk_app}"
+      MARIADB_PASSWORD: "${CLOUDDESK_MYSQL_PASSWORD:-change-this-demo-password}"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+      - ./database/mysql-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+volumes:
+  clouddesk-data:
+  mariadb-data:
